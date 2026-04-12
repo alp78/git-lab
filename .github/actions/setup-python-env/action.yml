@@ -1,0 +1,53 @@
+name: "Setup Python Environment"
+description: "Install Python, restore pip cache, and install dependencies from requirements.txt"
+
+inputs:
+  python-version:
+    description: "Python version to install"
+    required: false
+    default: "3.12"
+  requirements-file:
+    description: "Path to requirements file"
+    required: false
+    default: "requirements.txt"
+
+outputs:
+  cache-hit:
+    description: "Whether the pip cache was restored"
+    value: ${{ steps.pip-cache.outputs.cache-hit }}
+  python-path:
+    description: "Path to the installed Python binary"
+    value: ${{ steps.setup-python.outputs.python-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      id: setup-python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Cache pip packages
+      id: pip-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/pip
+        key: pip-${{ runner.os }}-py${{ inputs.python-version }}-${{ hashFiles(inputs.requirements-file) }}
+        restore-keys: |
+          pip-${{ runner.os }}-py${{ inputs.python-version }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r ${{ inputs.requirements-file }}
+
+    - name: Show environment summary
+      shell: bash
+      run: |
+        echo "=== Python environment ready ==="
+        echo "Python: $(python --version)"
+        echo "Pip: $(pip --version)"
+        echo "Cache hit: ${{ steps.pip-cache.outputs.cache-hit }}"
+        echo "Packages installed: $(pip list --format=columns | tail -n +3 | wc -l)"

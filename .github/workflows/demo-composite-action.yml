@@ -1,0 +1,54 @@
+name: "Demo: Composite Action"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/actions/setup-python-env/**"
+      - ".github/workflows/demo-composite-action.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  use-composite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use composite action with defaults
+        id: setup
+        uses: ./.github/actions/setup-python-env
+
+      - name: Show composite action outputs
+        run: |
+          echo "=== Composite action outputs ==="
+          echo "Cache hit: ${{ steps.setup.outputs.cache-hit }}"
+          echo "Python path: ${{ steps.setup.outputs.python-path }}"
+          echo ""
+          echo "The composite action encapsulated:"
+          echo "  1. Python installation (setup-python)"
+          echo "  2. Pip cache restore (actions/cache)"
+          echo "  3. Dependency installation (pip install)"
+          echo ""
+          echo "Callers get a single 'uses:' step instead of three."
+          python --version
+          pip list --format=columns | head -10
+
+  use-composite-custom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use composite action with custom inputs
+        id: setup
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.11"
+          requirements-file: "requirements.txt"
+
+      - name: Verify custom version
+        run: |
+          echo "=== Custom inputs ==="
+          echo "Requested Python 3.11, got: $(python --version)"
+          echo "Cache hit: ${{ steps.setup.outputs.cache-hit }}"
