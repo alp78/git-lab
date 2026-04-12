@@ -1,6 +1,6 @@
-pandas==2.2.0
-numpy==1.26.4
-sqlalchemy==2.0.25
-dbt-core==1.7.4
-apache-airflow==2.8.1
-boto3==1.34.25
+pandas>=2.2.0
+numpy>=1.26.0
+sqlalchemy>=2.0.25
+apache-airflow>=3.0.0
+requests>=2.31.0
+pyyaml>=6.0.1

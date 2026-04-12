@@ -43,7 +43,7 @@ jobs:
             --use_legacy_sql=false \
             --dry_run \
             'SELECT table_id, row_count, size_bytes
-             FROM `bq-wh-nb.stoxx.__TABLES__`
+             FROM `bq-wh-nb.stoxx_bronze.__TABLES__`
              LIMIT 10'
           echo ""
           echo "Dry-run validates SQL syntax and permissions without scanning data."
@@ -60,6 +60,6 @@ jobs:
                table_id,
                row_count,
                ROUND(size_bytes / 1024 / 1024, 2) AS size_mb
-             FROM `bq-wh-nb.stoxx.__TABLES__`
+             FROM `bq-wh-nb.stoxx_bronze.__TABLES__`
              ORDER BY row_count DESC
              LIMIT 5'
