@@ -1,8 +1,14 @@
 pipeline:
-  name: stock-ingest
-  schedule: "0 17 * * 1-5"
-  timeout_seconds: 900
-  retry_count: 2
-  source: yfinance
-  target: bigquery
-  dataset: raw_prices
+  name: stock-index-pipeline
+  schedule: "0 18 * * 1-5"
+  retry_count: 3
+  timeout_seconds: 600
+  market_close_utc: "16:30"
+
+sources:
+  - name: euronext
+    api: rest
+    rate_limit: 100
+  - name: yahoo_finance
+    api: rest
+    rate_limit: 50
