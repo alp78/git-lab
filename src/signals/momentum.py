@@ -25,3 +25,10 @@ def rsi(prices: list[float], period: int = 14) -> float:
         return 100.0
     rs = avg_gain / avg_loss
     return 100 - (100 / (1 + rs))
+
+
+def moving_average(prices: list[float], window: int = 20) -> float:
+    """Calculate simple moving average over the given window."""
+    if len(prices) < window:
+        raise ValueError(f"Need at least {window} prices, got {len(prices)}")
+    return sum(prices[-window:]) / window
