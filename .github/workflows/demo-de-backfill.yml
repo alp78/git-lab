@@ -89,7 +89,7 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: ${{ inputs.dry_run == 'false' && 'production' || 'staging' }}
+    environment: ${{ inputs.dry_run && 'staging' || 'production' }}
     steps:
       - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
 
@@ -103,7 +103,7 @@ jobs:
 
       - name: Run backfill
         run: |
-          MODE="${{ inputs.dry_run == 'true' && 'DRY-RUN' || 'LIVE' }}"
+          MODE="${{ inputs.dry_run && 'DRY-RUN' || 'LIVE' }}"
           echo "::notice::Backfill mode: $MODE"
           echo "::notice::Range: ${{ needs.validate.outputs.date_range }} (${{ needs.validate.outputs.partition_count }} partitions)"
           echo "::notice::Target: ${{ inputs.target_table }}"

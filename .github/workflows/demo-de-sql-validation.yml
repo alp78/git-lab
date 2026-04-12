@@ -65,12 +65,20 @@ jobs:
         ports:
           - 1433:1433
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'StrongPass#2026' -C -Q 'SELECT 1'"
+          --health-cmd "echo 'SELECT 1' | /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'StrongPass#2026' -C"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
     steps:
       - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
+
+      - name: Install sqlcmd
+        run: |
+          curl -sSL https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/trusted.gpg.d/microsoft.asc > /dev/null
+          sudo add-apt-repository "$(curl -sSL https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list)" 2>/dev/null || true
+          sudo apt-get update -qq
+          sudo ACCEPT_EULA=Y apt-get install -y -qq mssql-tools18 2>/dev/null || sudo ACCEPT_EULA=Y apt-get install -y -qq mssql-tools 2>/dev/null
+          echo "SQLCMD=$(command -v sqlcmd || find /opt/mssql-tools*/bin -name sqlcmd 2>/dev/null | head -1)" >> $GITHUB_ENV
 
       - name: Validate migrations with PARSEONLY
         run: |
@@ -79,11 +87,14 @@ jobs:
           echo "| File | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
 
+          SQLCMD_BIN="${SQLCMD:-/opt/mssql-tools18/bin/sqlcmd}"
+          echo "Using sqlcmd at $SQLCMD_BIN"
+
           exit_code=0
           for sql_file in migrations/*.sql; do
             filename=$(basename "$sql_file")
             echo "::group::Parsing $filename"
-            if /opt/mssql-tools18/bin/sqlcmd \
+            if "$SQLCMD_BIN" \
               -S localhost -U sa -P 'StrongPass#2026' -C \
               -Q "SET PARSEONLY ON; $(cat "$sql_file")" 2>&1; then
               echo "✓ $filename: syntax valid"
