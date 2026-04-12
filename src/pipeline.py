@@ -17,5 +17,6 @@ def transform(raw: dict[str, object]) -> dict[str, object]:
         "ticker": str(raw["ticker"]),
         "close_price": float(raw["close"]),
         "volume": int(raw["volume"]),
-        "currency": "USD",
+        "currency": raw.get("currency", "USD"),
+        "source": "yfinance",
     }
