@@ -1,0 +1,61 @@
+name: "Demo: Problems | merge_group trigger"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+    branches: [main]
+
+jobs:
+  required-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Report trigger context
+        run: |
+          echo "=== Trigger context ==="
+          echo "Event name:    $GITHUB_EVENT_NAME"
+          echo "Ref:           $GITHUB_REF"
+          echo "SHA:           $GITHUB_SHA"
+          echo "Actor:         $GITHUB_ACTOR"
+          echo ""
+          case "$GITHUB_EVENT_NAME" in
+            push)
+              echo "Running as: direct push to main"
+              ;;
+            pull_request)
+              echo "Running as: pull request CI check"
+              ;;
+            merge_group)
+              echo "Running as: merge queue batch check"
+              echo "The merge queue batches PRs and runs this check before merging."
+              echo "If this check is not listed in merge_group trigger, PRs in the queue"
+              echo "would deadlock — the queue waits for a check that never runs."
+              ;;
+          esac
+
+      - name: Validate code (simulated)
+        run: |
+          echo "=== Simulated validation ==="
+          echo "Running required checks..."
+          echo "  lint:      PASS"
+          echo "  typecheck: PASS"
+          echo "  unit-test: PASS"
+          echo "All required checks passed for event: $GITHUB_EVENT_NAME"
+
+      - name: Write job summary
+        run: |
+          echo "## merge_group Check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Event:** \`$GITHUB_EVENT_NAME\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Ref:** \`$GITHUB_REF\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "This workflow runs on \`push\`, \`pull_request\`, and \`merge_group\`." >> $GITHUB_STEP_SUMMARY
+          echo "Missing \`merge_group\` from the trigger list causes merge queue deadlock:" >> $GITHUB_STEP_SUMMARY
+          echo "the queue waits for a required check that the \`merge_group\` event never fires." >> $GITHUB_STEP_SUMMARY

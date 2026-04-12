@@ -1,0 +1,109 @@
+name: "Demo: Problems | Operational Diagnostics"
+
+on:
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Simulate a step failure to test diagnostics"
+        type: boolean
+        default: false
+
+jobs:
+  diagnostics-demo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: Inspect event payload
+        run: |
+          echo "::group::Event payload (github context subset)"
+          echo "event_name:    $GITHUB_EVENT_NAME"
+          echo "ref:           $GITHUB_REF"
+          echo "ref_name:      $GITHUB_REF_NAME"
+          echo "sha:           $GITHUB_SHA"
+          echo "actor:         $GITHUB_ACTOR"
+          echo "workflow:      $GITHUB_WORKFLOW"
+          echo "run_id:        $GITHUB_RUN_ID"
+          echo "run_number:    $GITHUB_RUN_NUMBER"
+          echo "run_attempt:   $GITHUB_RUN_ATTEMPT"
+          echo "repository:    $GITHUB_REPOSITORY"
+          echo "::endgroup::"
+
+      - name: Inspect runner environment
+        run: |
+          echo "::group::Runner environment"
+          echo "Runner OS:    $RUNNER_OS"
+          echo "Runner arch:  $RUNNER_ARCH"
+          echo "Runner name:  $RUNNER_NAME"
+          lsb_release -a 2>/dev/null || echo "(lsb_release not available)"
+          echo "Kernel: $(uname -r)"
+          echo "Docker: $(docker --version 2>/dev/null || echo 'not available')"
+          echo "Python: $(python3 --version)"
+          echo "Node:   $(node --version)"
+          echo "::endgroup::"
+
+      - name: Inspect GITHUB_TOKEN permissions
+        run: |
+          echo "::group::Effective token permissions"
+          # Show token claims (not the token itself)
+          TOKEN_PAYLOAD=$(echo "$GITHUB_TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null || echo "could not decode")
+          echo "Token audience/iss inspection (informational only):"
+          echo "$TOKEN_PAYLOAD" | python3 -c "import sys,json; d=json.load(sys.stdin); [print(f'  {k}: {v}') for k,v in d.items() if k in ('iss','aud','permissions','repository','ref')]" 2>/dev/null || echo "  (decode unavailable in this context)"
+          echo ""
+          echo "Configured permissions for this job:"
+          echo "  contents: read"
+          echo "::endgroup::"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Produce a structured annotation
+        run: |
+          # Demonstrate error/warning annotations that show in PR check details
+          echo "::notice file=.github/workflows/demo-problems-diagnostics.yml,line=1::Diagnostic workflow running — this is informational"
+          echo "::warning::Re-run semantics differ from a fresh run: GITHUB_RUN_ATTEMPT=$GITHUB_RUN_ATTEMPT"
+
+      - name: Simulate failure if requested
+        if: ${{ github.event.inputs.simulate_failure == 'true' }}
+        run: |
+          echo "::error file=demo-file.py,line=42::Simulated error — connection timeout after 30s"
+          exit 1
+
+      - name: Capture effective ref and SHA used by this run
+        run: |
+          echo "=== Reproducing the effective ref/SHA for this run ==="
+          echo "To reproduce this exact run:"
+          echo "  git checkout $GITHUB_SHA"
+          echo ""
+          echo "Run attempt: $GITHUB_RUN_ATTEMPT"
+          if [ "$GITHUB_RUN_ATTEMPT" -gt "1" ]; then
+            echo "::warning::This is a re-run (attempt $GITHUB_RUN_ATTEMPT)."
+            echo "Re-run semantics: steps reuse the same SHA and ref as the original run."
+            echo "Artifacts from the original run are accessible but NOT regenerated unless explicitly re-run from the start."
+          else
+            echo "First attempt — no re-run caveats."
+          fi
+
+      - name: Write diagnostic job summary
+        if: always()
+        run: |
+          echo "## Diagnostic Run Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Field | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Event | \`$GITHUB_EVENT_NAME\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Ref | \`$GITHUB_REF\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| SHA | \`$GITHUB_SHA\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Run ID | \`$GITHUB_RUN_ID\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Run attempt | \`$GITHUB_RUN_ATTEMPT\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Runner OS | \`$RUNNER_OS\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Simulated failure | \`${{ github.event.inputs.simulate_failure }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Diagnostic gh CLI commands for this run" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+          echo "gh run view $GITHUB_RUN_ID                    # summary" >> $GITHUB_STEP_SUMMARY
+          echo "gh run view $GITHUB_RUN_ID --log              # full log" >> $GITHUB_STEP_SUMMARY
+          echo "gh run view $GITHUB_RUN_ID --log-failed       # failed steps only" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
