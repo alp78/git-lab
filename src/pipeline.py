@@ -11,10 +11,11 @@ def fetch_prices(ticker: str) -> dict:
     return {"ticker": ticker, "close": 42.50, "volume": 1_200_000}
 
 
-def transform(raw: dict) -> dict:
+def transform(raw: dict[str, object]) -> dict[str, object]:
     """Normalize and validate raw price data."""
     return {
-        "ticker": raw["ticker"],
+        "ticker": str(raw["ticker"]),
         "close_price": float(raw["close"]),
         "volume": int(raw["volume"]),
+        "currency": "USD",
     }
