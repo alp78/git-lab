@@ -2,7 +2,7 @@ pipeline:
   name: stock-index-pipeline
   schedule: "0 18 * * 1-5"
   retry_count: 3
-  timeout_seconds: 600
+  timeout_seconds: 900
   market_close_utc: "16:30"
 
 sources:
