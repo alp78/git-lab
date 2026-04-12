@@ -1,8 +1,8 @@
 pipeline:
   name: stock-ingest
-  schedule: "0 18 * * 1-5"
-  timeout_seconds: 300
-  retry_count: 3
+  schedule: "0 17 * * 1-5"
+  timeout_seconds: 900
+  retry_count: 2
   source: yfinance
   target: bigquery
   dataset: raw_prices
