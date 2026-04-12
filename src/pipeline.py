@@ -20,3 +20,9 @@ def transform(raw: dict[str, object]) -> dict[str, object]:
         "currency": raw.get("currency", "USD"),
         "source": "yfinance",
     }
+
+
+def validate(record: dict) -> bool:
+    """Validate a transformed record before loading."""
+    required = {"ticker", "close_price", "volume"}
+    return required.issubset(record.keys()) and record["close_price"] > 0
