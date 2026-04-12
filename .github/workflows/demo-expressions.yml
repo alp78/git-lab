@@ -36,9 +36,10 @@ jobs:
       - name: JSON functions
         run: |
           echo "=== JSON functions ==="
-          echo 'fromJSON test: ${{ fromJSON(''{"key":"value"}'').key }}'
-          echo "toJSON test (github.event_name):"
-          echo '${{ toJSON(github.event_name) }}'
+          echo "toJSON(github.event_name): ${{ toJSON(github.event_name) }}"
+          echo ""
+          echo "toJSON(runner):"
+          echo '${{ toJSON(runner) }}'
 
       - name: Conditional with status
         if: ${{ success() }}
