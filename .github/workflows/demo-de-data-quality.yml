@@ -53,8 +53,8 @@ jobs:
               {
                   "name": "no_null_dates",
                   "description": "No NULL dates in trading_calendar",
-                  "query": "SELECT COUNT(*) AS nulls FROM `bq-wh-nb.stoxx_bronze.trading_calendar` WHERE trade_date IS NULL",
-                  "assertion": lambda row: row["nulls"] == 0,
+                  "query": "SELECT COUNT(*) AS null_count FROM `bq-wh-nb.stoxx_bronze.trading_calendar` WHERE date IS NULL",
+                  "assertion": lambda row: row["null_count"] == 0,
               },
               {
                   "name": "positive_volumes",
@@ -71,7 +71,7 @@ jobs:
                   "description": "No duplicate exchange-date pairs in trading_calendar",
                   "query": """
                       SELECT COUNT(*) AS dupes FROM (
-                          SELECT exchange_code, trade_date, COUNT(*) AS c
+                          SELECT exchange_code, date, COUNT(*) AS c
                           FROM `bq-wh-nb.stoxx_bronze.trading_calendar`
                           GROUP BY 1, 2
                           HAVING c > 1

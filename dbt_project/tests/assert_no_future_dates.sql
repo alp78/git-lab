@@ -1,6 +1,6 @@
 -- Assert no trading calendar entries exist in the future
 SELECT
     exchange_code,
-    trade_date
+    date
 FROM {{ ref('stg_trading_calendar') }}
-WHERE trade_date > CURRENT_DATE()
+WHERE date > CURRENT_DATE()

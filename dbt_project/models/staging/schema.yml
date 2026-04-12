@@ -17,6 +17,6 @@ models:
       - name: exchange_code
         tests:
           - not_null
-      - name: trade_date
+      - name: date
         tests:
           - not_null

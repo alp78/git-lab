@@ -5,10 +5,10 @@ WITH source AS (
 cleaned AS (
     SELECT
         exchange_code,
-        trade_date,
+        date,
         is_trading_day,
         ROW_NUMBER() OVER (
-            PARTITION BY exchange_code, trade_date
+            PARTITION BY exchange_code, date
             ORDER BY _loaded_at DESC
         ) AS rn
     FROM source
