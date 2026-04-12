@@ -1,0 +1,8 @@
+pipeline:
+  name: stock-ingest
+  schedule: "0 18 * * 1-5"
+  timeout_seconds: 300
+  retry_count: 3
+  source: yfinance
+  target: bigquery
+  dataset: raw_prices
