@@ -1,0 +1,90 @@
+name: "Demo: Rollback Deployment"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Commit SHA of the known-good version to redeploy"
+        required: true
+        type: string
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      reason:
+        description: "Reason for rollback"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate rollback target
+    runs-on: ubuntu-latest
+    outputs:
+      short_sha: ${{ steps.validate.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Validate target SHA exists
+        id: validate
+        run: |
+          echo "=== Rollback Validation ==="
+          echo "Target SHA:  ${{ inputs.target_sha }}"
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Reason:      ${{ inputs.reason }}"
+          echo "Initiated by: ${{ github.actor }}"
+          echo ""
+          SHORT="${{ inputs.target_sha }}"
+          SHORT="${SHORT:0:7}"
+          echo "short_sha=${SHORT}" >> $GITHUB_OUTPUT
+          if git cat-file -t "${{ inputs.target_sha }}" > /dev/null 2>&1; then
+            echo "Commit ${{ inputs.target_sha }} exists in repository"
+            echo ""
+            echo "Commit details:"
+            git log -1 --format="  Author:  %an <%ae>%n  Date:    %ai%n  Message: %s" "${{ inputs.target_sha }}"
+          else
+            echo "::error::Commit ${{ inputs.target_sha }} not found in repository"
+            exit 1
+          fi
+
+  rollback:
+    name: Rollback ${{ inputs.environment }} to ${{ inputs.target_sha }}
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+    steps:
+      - name: Execute rollback
+        run: |
+          echo "=== ROLLBACK DEPLOYMENT ==="
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Rolling back to: ${{ needs.validate.outputs.short_sha }} (${{ inputs.target_sha }})"
+          echo "Reason: ${{ inputs.reason }}"
+          echo ""
+          echo "Step 1: Pulling image tagged ${{ needs.validate.outputs.short_sha }}"
+          echo "Step 2: Updating service to use image ${{ needs.validate.outputs.short_sha }}"
+          echo "Step 3: Waiting for rollout to complete..."
+          sleep 2
+          echo "Step 4: Health check passed"
+          echo ""
+          echo "Rollback completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Write rollback summary
+        run: |
+          echo "## Rollback Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | ${{ inputs.environment }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Rolled back to | \`${{ inputs.target_sha }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Reason | ${{ inputs.reason }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Initiated by | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Completed at | $(date -u +%Y-%m-%dT%H:%M:%SZ) |" >> $GITHUB_STEP_SUMMARY

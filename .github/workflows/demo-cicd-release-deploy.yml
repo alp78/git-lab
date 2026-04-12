@@ -1,0 +1,67 @@
+name: "Demo: Release-Triggered Deploy"
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to deploy (e.g., v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-release:
+    name: Deploy release ${{ github.event.release.tag_name || inputs.version }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: "https://app.example.com"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.version }}
+
+      - name: Extract release metadata
+        id: release
+        run: |
+          VERSION="${{ github.event.release.tag_name || inputs.version }}"
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo ""
+          echo "=== Release Deployment ==="
+          echo "Version:     ${VERSION}"
+          echo "Commit SHA:  ${{ github.sha }}"
+          echo "Triggered by: ${{ github.event_name }}"
+          echo "Actor:       ${{ github.actor }}"
+          echo ""
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "Release name: ${{ github.event.release.name }}"
+            echo "Prerelease:   ${{ github.event.release.prerelease }}"
+            echo "Draft:        ${{ github.event.release.draft }}"
+          fi
+
+      - name: Deploy versioned release
+        run: |
+          echo "=== Deploying Release ==="
+          echo "Deploying version ${{ steps.release.outputs.version }}"
+          echo "Commit: ${{ github.sha }}"
+          echo ""
+          echo "Step 1: Pull image tagged ${{ steps.release.outputs.version }}"
+          echo "Step 2: Run database migrations for ${{ steps.release.outputs.version }}"
+          echo "Step 3: Update Cloud Run service to ${{ steps.release.outputs.version }}"
+          echo "Step 4: Verify health endpoint"
+          echo ""
+          echo "Release deployment completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Write deployment summary
+        run: |
+          echo "## Release Deployment" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Version | \`${{ steps.release.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Commit | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | production |" >> $GITHUB_STEP_SUMMARY
+          echo "| Deployed at | $(date -u +%Y-%m-%dT%H:%M:%SZ) |" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,63 @@
+name: "Demo: OIDC GCP Deploy"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  validate-and-deploy:
+    name: Validate and deploy to GCP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Authenticate to GCP via OIDC
+        id: auth
+        uses: google-github-actions/auth@ba79af03959ebeac9769e648f473a284504d9193 # v2.1.10
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup gcloud CLI
+        uses: google-github-actions/setup-gcloud@77e7a554d41e2ee56fc945c52dfd3f33d12def9a # v2.1.4
+
+      - name: Validate BigQuery access (dry run)
+        run: |
+          echo "=== BigQuery Dry-Run Validation ==="
+          echo "Project: ${{ secrets.GCP_PROJECT_ID }}"
+          echo ""
+          bq query \
+            --project_id=${{ secrets.GCP_PROJECT_ID }} \
+            --use_legacy_sql=false \
+            --dry_run \
+            'SELECT table_id, row_count, ROUND(size_bytes/1024/1024, 2) AS size_mb FROM `stoxx_bronze.__TABLES__` ORDER BY row_count DESC'
+          echo ""
+          echo "Dry run passed — query is valid, no bytes processed"
+
+      - name: Run live BigQuery validation
+        run: |
+          echo "=== BigQuery Live Query ==="
+          bq query \
+            --project_id=${{ secrets.GCP_PROJECT_ID }} \
+            --use_legacy_sql=false \
+            --format=prettyjson \
+            --max_rows=10 \
+            'SELECT table_id, row_count, ROUND(size_bytes/1024/1024, 2) AS size_mb FROM `stoxx_bronze.__TABLES__` ORDER BY row_count DESC'
+
+      - name: Deploy validation summary
+        run: |
+          echo "=== Deployment Validation ==="
+          echo "OIDC authentication: success"
+          echo "BigQuery dry-run:    passed"
+          echo "BigQuery live query: passed"
+          echo "GCP project:         ${{ secrets.GCP_PROJECT_ID }}"
+          echo ""
+          echo "All pre-deploy validations passed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo ""
+          echo "## GCP Deployment Validation" >> $GITHUB_STEP_SUMMARY
+          echo "- OIDC authentication: :white_check_mark:" >> $GITHUB_STEP_SUMMARY
+          echo "- BigQuery dry-run: :white_check_mark:" >> $GITHUB_STEP_SUMMARY
+          echo "- BigQuery live query: :white_check_mark:" >> $GITHUB_STEP_SUMMARY

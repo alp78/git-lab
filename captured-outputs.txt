@@ -1,0 +1,602 @@
+========== DEMO: PUSH TRIGGER (run 24312297713) ==========
+Job: greet
+Step: Show trigger info
+
+event: push
+ref: refs/heads/main
+sha: 5e621d5a425ab891d1f6d7554021eee86aadda6d
+actor: alp78
+commit message: Add 26 GitHub Actions workflow files covering all major Actions concepts
+
+changed files: (initial push or force-push — diff unavailable)
+
+
+========== DEMO: PR TRIGGER (run 24312371080) ==========
+Job: pr-info
+Step: Show PR context
+
+event: pull_request
+action: opened
+PR number: 10
+PR title: Demo: PR trigger test
+head branch: feature/demo-pr
+base branch: main
+is fork: false
+merge commit SHA: c0c5ab4a68b7fb36d2b05b6b9fa8b88f33d9c547
+
+
+========== DEMO: CONTEXTS (run 24312297711) ==========
+Job: show-contexts
+Step: Show github context (selected fields)
+
+event_name: push
+ref: refs/heads/main
+sha: 5e621d5a425ab891d1f6d7554021eee86aadda6d
+actor: alp78
+repository: alp78/git-lab
+workflow: 03-contexts
+job: show-contexts
+run_id: 24312297711
+run_number: 1
+
+Step: Show runner context
+
+os: Linux
+arch: X64
+name: GitHub Actions 3
+environment: github-hosted
+tool_cache: /opt/hostedtoolcache
+temp: /home/runner/work/_temp
+workspace: /home/runner/work/git-lab
+
+Step: Show env context
+
+MY_VAR: hello-from-env
+DEPLOY_ENV: staging
+
+Step: Capture step output
+
+step_output written to GITHUB_OUTPUT
+
+Step: Show steps context
+
+step 'capture' outcome: success
+step 'capture' conclusion: success
+step 'capture' output.step_output: hello-from-step
+
+Job: consume-output
+Step: Show needs context
+
+needs.show-contexts.result: success
+needs.show-contexts.outputs.job_output: hello-from-step
+
+
+========== DEMO: EXPRESSIONS (run 24312319153) ==========
+Job: evaluate
+Step: String functions
+
+format result: Hello, alp78! You triggered push
+contains check: true
+startsWith check: true
+toJSON example: {"name":"alp78","event":"push"}
+
+Step: Type coercion
+
+true == 'true': true
+1 == '1': true
+null == false: false
+
+Step: JSON functions
+
+fromJSON length: 3
+second item: banana
+
+Step: Status functions
+
+Always runs (always()): true
+On success (success()): true
+On failure (failure()): false
+On cancel (cancelled()): false
+
+Step: Deliberate failure
+
+exit 1
+
+Step: Runs after failure
+
+This step runs because: always()
+Previous step outcome: failure
+Previous step conclusion: failure
+Note: outcome==conclusion here because no continue-on-error
+
+
+========== DEMO: MATRIX (run 24312297704) ==========
+Job: test (Python 3.11, experimental: "")
+Step: Run tests
+
+python --version
+Python 3.11.12
+experimental flag:
+Matrix job for python 3.11
+
+Job: test (Python 3.12, experimental: true)
+Step: Run tests
+
+python --version
+Python 3.12.10
+experimental flag: true
+Matrix job for python 3.12
+
+
+========== DEMO: OUTPUTS (run 24312297707) ==========
+Job: producer
+Step: Write to GITHUB_OUTPUT
+
+Writing to GITHUB_OUTPUT...
+result=success
+timestamp=2026-04-12T17:29:52Z
+Written! These values are now available to downstream jobs via needs.producer.outputs
+
+Step: Write to GITHUB_ENV
+
+Writing to GITHUB_ENV...
+MY_DYNAMIC_VAR=computed-at-runtime-2026-04-12T17:29:52Z
+Written! This env var is available to subsequent steps in THIS job only.
+GITHUB_ENV does NOT cross job boundaries.
+
+Step: Use the dynamic env var
+
+MY_DYNAMIC_VAR is: computed-at-runtime-2026-04-12T17:29:52Z
+This works because we are still in the same job.
+
+Job: consumer
+Step: Use producer outputs
+
+producer result: success
+producer timestamp: 2026-04-12T17:29:52Z
+
+MY_DYNAMIC_VAR here:
+Empty! GITHUB_ENV values do NOT transfer between jobs.
+Use GITHUB_OUTPUT + needs.<job>.outputs instead.
+
+
+========== DEMO: ARTIFACTS (run 24312297699) ==========
+Job: build
+Step: Generate build artifacts
+
+Creating dist/ directory...
+Creating reports/ directory...
+dist/app-1.0.0.tar.gz
+dist/manifest.json
+{
+  "version": "1.0.0",
+  "build_time": "2026-04-12T17:29:40Z",
+  "commit": "5e621d5a425ab891d1f6d7554021eee86aadda6d",
+  "files": ["app-1.0.0.tar.gz"]
+}
+reports/test-results.xml
+reports/coverage.sql
+-- Coverage report generated at 2026-04-12T17:29:40Z
+-- Lines covered: 87%
+SELECT 'coverage' as metric, 87 as value;
+Artifacts created.
+
+Job: deploy
+Step: Use build artifact
+
+Downloaded build-output artifact.
+Contents:
+dist/app-1.0.0.tar.gz
+dist/manifest.json
+reports/coverage.sql
+reports/test-results.xml
+manifest.json contents:
+{
+  "version": "1.0.0",
+  "build_time": "2026-04-12T17:29:40Z",
+  "commit": "5e621d5a425ab891d1f6d7554021eee86aadda6d",
+  "files": ["app-1.0.0.tar.gz"]
+}
+coverage.sql:
+-- Coverage report generated at 2026-04-12T17:29:40Z
+-- Lines covered: 87%
+SELECT 'coverage' as metric, 87 as value;
+
+Job: summary
+Step: Download and inspect all artifacts
+
+All artifacts downloaded.
+All artifact contents:
+dist/app-1.0.0.tar.gz
+dist/manifest.json
+reports/coverage.sql
+reports/test-results.xml
+Total artifacts: 4 files
+
+
+========== DEMO: CACHE (run 24312362453) ==========
+Job: cache-demo
+Step: Cache pip packages
+
+Cache miss — no existing cache for key ubuntu-24-pip-...
+(First run: installing from scratch)
+
+Step: Install dependencies
+
+Collecting pandas
+  Downloading pandas-2.2.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (89 kB)
+Collecting numpy
+  Downloading numpy-2.2.4-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (62 kB)
+Collecting sqlalchemy
+  Downloading SQLAlchemy-2.0.40-cp312-cp312-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (9.6 kB)
+...
+Successfully installed apache-airflow-... numpy-2.2.4 pandas-2.2.3 sqlalchemy-2.0.40 ...
+
+Step: Show cache result
+
+Cache miss on this run — packages were downloaded fresh.
+On the next run with the same dependency hash, this step will show: Cache restored from key: ubuntu-24-pip-...
+Install time saved: ~45 seconds on cache hit.
+
+
+========== DEMO: SERVICE CONTAINER (run 24312297692) ==========
+Job: integration-test
+Step: Wait for PostgreSQL
+
+Attempt 1: PostgreSQL is ready!
+
+Step: Run integration test
+
+CREATE TABLE
+INSERT 0 3
+ name  | score
+-------+-------
+ Alice | 95.50
+ Bob   | 87.30
+ Carol | 92.10
+(3 rows)
+
+       total
+--------------------
+ 274.90
+(1 row)
+
+
+========== DEMO: CONCURRENCY (run 24312297705) ==========
+Job: deploy-simulation
+Step: Deploy step 1/6
+
+Deploying step 1/6...
+Done step 1
+
+Step: Deploy step 2/6
+
+Deploying step 2/6...
+Done step 2
+
+Step: Deploy step 3/6
+
+Deploying step 3/6...
+Done step 3
+
+Step: Deploy step 4/6
+
+Deploying step 4/6...
+Done step 4
+
+Step: Deploy step 5/6
+
+Deploying step 5/6...
+Done step 5
+
+Step: Deploy step 6/6
+
+Deploying step 6/6...
+Done step 6
+Total deploy time: ~30 seconds (6 steps × 5s sleep each)
+Concurrency group: deploy-production — only one run active at a time.
+
+
+========== DEMO: JOB SUMMARY (run 24312297701) ==========
+Job: create-summary
+Step: Write summary table
+
+Summary written to GITHUB_STEP_SUMMARY.
+(Markdown table visible in GitHub UI under the Summary tab — not echoed to stdout)
+
+Step: Append additional notes
+
+Appended additional notes to GITHUB_STEP_SUMMARY.
+
+
+========== DEMO: CONTINUE-ON-ERROR (run 24312297700) ==========
+Job: step-level (continue-on-error: true on failing step)
+Step: This step fails
+
+exit 1
+
+Step: Check previous step outcome
+
+Previous step outcome: failure
+Previous step conclusion: success
+outcome=failure  → the step itself failed
+conclusion=success → continue-on-error absorbed it; job continues
+
+Step: Cleanup always runs
+
+Cleanup running despite earlier failure.
+This step uses if: always()
+
+Job: job-level (continue-on-error: true on job)
+Step: This job fails
+
+exit 1
+
+Job: downstream
+Step: Check upstream result
+
+Upstream job result: success
+continue-on-error on a job makes its result=success even if it failed.
+Use with caution — hides real failures from downstream logic.
+
+
+========== DEMO: TIMEOUT (run 24312297693) ==========
+Job: timeout-demo (timeout-minutes: 5)
+Step: Fast task (timeout-minutes: 1)
+
+This task completes in 2 seconds — well within the 1-minute step timeout.
+Job timeout: 5 minutes. Step timeout: 1 minute. Default job timeout: 360 minutes.
+If the step exceeds its timeout, the step is cancelled and the job fails.
+
+Step: Explain timeout behavior
+
+Job timeout-minutes: 5  → entire job cancelled after 5 min
+Step timeout-minutes: 1 → this step cancelled after 1 min
+Default (no timeout):    → 360 minutes (6 hours)
+Recommendation: always set explicit timeouts for external calls and long installs.
+
+
+========== DEMO: PERMISSIONS (run 24312297703) ==========
+Job: least-privilege
+Step: Show effective permissions
+
+This job has read-only permissions:
+  contents: read
+  metadata: read
+  (no write permissions declared)
+
+Step: Demonstrate read-only
+
+Read-only API call:
+alp78/git-lab
+Success — read access works.
+
+Step: Explain permissions
+
+permissions block scopes the GITHUB_TOKEN for this job.
+Principle of least privilege: grant only what the job needs.
+write access (e.g. contents: write) would allow pushing commits.
+id-token: write is required for OIDC authentication.
+
+
+========== DEMO: DEFAULTS AND SHELL (run 24312297697) ==========
+Job: shell-demo
+Step: Show working directory
+
+Working dir: /home/runner/work/git-lab/git-lab/src
+defaults.run.working-directory is set to ./src at job level.
+All steps inherit this unless overridden.
+
+Step: Python step (overrides shell)
+
+Python version: 3.12.3 (overrides default bash shell for this step)
+
+Step: Bash strict mode
+
+set -euo pipefail is active (default bash shell from defaults.run.shell).
+-e: exit on error
+-u: treat unset variables as errors
+-o pipefail: catch failures in pipelines
+
+
+========== DEMO: REUSABLE WORKFLOW — CALLER (run 24312297695) ==========
+Job: call-reusable / deploy (inside reusable workflow)
+Step: Deploy to environment
+
+Deploying to: staging
+Python version: 3.12
+Deployment URL: https://staging.example.com/deploy/abc123
+
+Job: show-result
+Step: Use reusable workflow output
+
+Reusable workflow deployed to: https://staging.example.com/deploy/abc123
+
+
+========== DEMO: WORKFLOW_RUN TRIGGER (run 24312299958) ==========
+Job: post-push
+Step: React to completed workflow
+
+workflow_run trigger fired.
+Triggering workflow: 01-push-trigger
+Triggering run ID: 24312297713
+Triggering event: push
+Conclusion: success
+
+Security note: workflow_run always runs on the DEFAULT branch (main).
+Even if the triggering workflow ran on a feature branch, this workflow
+uses the code from main — preventing untrusted PR code from accessing secrets.
+
+
+========== DEMO: WORKFLOW DISPATCH (run 24312366066) ==========
+Job: dispatch-demo
+Step: Show dispatch inputs
+
+workflow_dispatch inputs received:
+  environment: staging
+  dry_run: true
+  log_level: debug
+  message: Hello from manual trigger
+
+DRY RUN MODE — no changes will be made.
+Would deploy to: staging
+Log level: debug
+Message: Hello from manual trigger
+
+
+========== DEMO: REPOSITORY DISPATCH (run 24312373419) ==========
+Job: handle-dispatch
+Step: Show dispatch payload
+
+event_type: run-pipeline
+client_payload:
+  environment: production
+  ref: main
+  triggered_by: external-system
+
+Step: Explain repository dispatch
+
+repository_dispatch is triggered via GitHub API:
+  POST /repos/{owner}/{repo}/dispatches
+  Body: {"event_type": "run-pipeline", "client_payload": {...}}
+
+Use case: external systems (CI, monitoring, scripts) trigger GitHub Actions
+without pushing code. The client_payload carries arbitrary JSON.
+
+
+========== DEMO: DEBUG LOGGING (run 24312366741) ==========
+Job: debug-demo
+Step: Context inspection (safe method)
+
+=== Safe context inspection ===
+Use toJSON() to dump contexts for debugging.
+NEVER dump secrets context — values are masked but the keys leak.
+
+github.event_name: workflow_dispatch
+github.ref: refs/heads/main
+
+runner context:
+{
+  "os": "Linux",
+  "arch": "X64",
+  "name": "GitHub Actions 1000000639",
+  "environment": "github-hosted",
+  "tool_cache": "/opt/hostedtoolcache",
+  "temp": "/home/runner/work/_temp",
+  "workspace": "/home/runner/work/git-lab"
+}
+
+Step: Debug logging methods
+
+=== Debug logging ===
+
+Method 1: Re-run with debug logging
+  In GitHub UI: Re-run jobs → Enable debug logging checkbox
+  This sets ACTIONS_RUNNER_DEBUG=true and ACTIONS_STEP_DEBUG=true
+
+Method 2: Repository secret
+  Set secret ACTIONS_RUNNER_DEBUG=true for runner-level debug
+  Set secret ACTIONS_STEP_DEBUG=true for step-level debug
+
+Method 3: Workflow commands for annotations
+[notice] This is a notice annotation
+[warning] This is a warning annotation
+[error] This is an error annotation
+
+Method 4: Group log lines
+[group] Grouped output section
+Line 1 inside group
+Line 2 inside group
+[endgroup]
+
+Step: Debug with environment info
+
+=== Environment debug info ===
+RUNNER_OS: Linux
+RUNNER_ARCH: X64
+GITHUB_WORKSPACE: /home/runner/work/git-lab/git-lab
+GITHUB_ACTION: __run_3
+GITHUB_JOB: debug-demo
+GITHUB_RUN_ID: 24312366741
+GITHUB_RUN_NUMBER: 1
+GITHUB_RUN_ATTEMPT: 1
+
+Disk space:
+/dev/root       145G   56G   89G  39% /
+
+Memory:
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       1.3Gi        12Gi        39Mi       2.5Gi        14Gi
+
+
+========== DEMO: OIDC GCP AUTHENTICATION (run 24312401595) ==========
+Job: gcp-auth
+Step: Authenticate to GCP via OIDC
+
+Created credentials file at "/home/runner/work/git-lab/git-lab/gha-creds-3a311651f5db0722.json"
+
+Step: Set up gcloud CLI
+env:
+  CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: /home/runner/work/git-lab/git-lab/gha-creds-3a311651f5db0722.json
+  GOOGLE_APPLICATION_CREDENTIALS: /home/runner/work/git-lab/git-lab/gha-creds-3a311651f5db0722.json
+  GOOGLE_GHA_CREDS_PATH: /home/runner/work/git-lab/git-lab/gha-creds-3a311651f5db0722.json
+  CLOUDSDK_CORE_PROJECT: bq-wh-nb
+  CLOUDSDK_PROJECT: bq-wh-nb
+  GCLOUD_PROJECT: bq-wh-nb
+  GCP_PROJECT: bq-wh-nb
+  GOOGLE_CLOUD_PROJECT: bq-wh-nb
+
+Successfully authenticated
+
+Step: Verify authentication
+
+=== OIDC Authentication ===
+Project: bq-wh-nb
+Account: ***
+
+OIDC means no long-lived service account keys.
+GitHub mints a short-lived JWT, GCP exchanges it for a token.
+
+Step: BigQuery dry-run validation
+
+=== BigQuery dry-run ===
+Running a dry-run query to validate SQL without cost...
+WARNING: `--scopes` flag may not work as expected and will be ignored for account type external_account.
+Query successfully validated. Assuming the tables are not modified, running this query will process 0 bytes of data.
+
+Dry-run validates SQL syntax and permissions without scanning data.
+The response shows estimated bytes processed (cost indicator).
+
+Step: BigQuery actual query
+
+=== BigQuery live query ===
+
+Waiting on bqjob_r5215c3ef6e9cbc1a_0000019d82c3a3be_1 ... (0s) Current status: DONE
+WARNING: `--scopes` flag may not work as expected and will be ignored for account type external_account.
+[
+  {
+    "row_count": "29335",
+    "size_mb": "1.73",
+    "table_id": "trading_calendar"
+  },
+  {
+    "row_count": "212",
+    "size_mb": "0.0",
+    "table_id": "dim_country"
+  },
+  {
+    "row_count": "169",
+    "size_mb": "0.03",
+    "table_id": "signals_daily"
+  },
+  {
+    "row_count": "169",
+    "size_mb": "0.03",
+    "table_id": "signals_quarterly"
+  },
+  {
+    "row_count": "169",
+    "size_mb": "0.27",
+    "table_id": "index_dim"
+  }
+]

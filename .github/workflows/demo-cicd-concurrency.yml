@@ -1,0 +1,52 @@
+name: "Demo: Deployment Concurrency"
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_id:
+        description: "Deployment identifier (to distinguish concurrent runs)"
+        required: true
+        type: string
+        default: "deploy-1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: "Deploy (${{ inputs.deploy_id }})"
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - name: Start deployment
+        run: |
+          echo "=== Deployment Start ==="
+          echo "Deploy ID:       ${{ inputs.deploy_id }}"
+          echo "Concurrency group: deploy-production"
+          echo "Cancel in progress: false (queued, not cancelled)"
+          echo "Run ID:          ${{ github.run_id }}"
+          echo "Run number:      ${{ github.run_number }}"
+          echo ""
+          echo "Starting deployment at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Simulate deployment (30 seconds)
+        run: |
+          echo "=== Deploying ==="
+          for i in 1 2 3 4 5 6; do
+            echo "Deploying... step $i/6 (${{ inputs.deploy_id }})"
+            sleep 5
+          done
+          echo ""
+          echo "Deployment ${{ inputs.deploy_id }} completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Verify deployment
+        run: |
+          echo "=== Post-Deploy Verification ==="
+          echo "Health check: OK"
+          echo "Version deployed: ${{ github.sha }}"
+          echo "Deploy ID: ${{ inputs.deploy_id }}"

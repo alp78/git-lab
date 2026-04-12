@@ -1,0 +1,83 @@
+name: "Demo: Build and Tag Image"
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "Dockerfile", "requirements*.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: data-pipeline
+  REGISTRY: europe-west1-docker.pkg.dev
+
+jobs:
+  build:
+    name: Build and tag image
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+      image_digest: ${{ steps.build.outputs.digest }}
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Generate image metadata
+        id: meta
+        run: |
+          SHA="${{ github.sha }}"
+          SHORT_SHA="${SHA:0:7}"
+          TAG="${SHORT_SHA}"
+          TIMESTAMP=$(date -u +%Y%m%d-%H%M%S)
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "full_tag=${REGISTRY}/project/${IMAGE_NAME}:${TAG}" >> $GITHUB_OUTPUT
+          echo "timestamp=${TIMESTAMP}" >> $GITHUB_OUTPUT
+          echo ""
+          echo "=== Image Metadata ==="
+          echo "Commit SHA:  ${SHA}"
+          echo "Short SHA:   ${SHORT_SHA}"
+          echo "Image tag:   ${TAG}"
+          echo "Timestamp:   ${TIMESTAMP}"
+          echo "Branch:      ${{ github.ref_name }}"
+          echo "Actor:       ${{ github.actor }}"
+
+      - name: Simulate Docker build
+        id: build
+        run: |
+          echo "=== Docker Build (simulated) ==="
+          echo "Building ${REGISTRY}/project/${IMAGE_NAME}:${{ steps.meta.outputs.tag }}"
+          echo ""
+          echo "Step 1/6: FROM python:3.12-slim"
+          echo "Step 2/6: WORKDIR /app"
+          echo "Step 3/6: COPY requirements.txt ."
+          echo "Step 4/6: RUN pip install -r requirements.txt"
+          echo "Step 5/6: COPY src/ ./src/"
+          echo "Step 6/6: CMD [\"python\", \"-m\", \"src.main\"]"
+          echo ""
+          DIGEST="sha256:$(echo "${{ github.sha }}-$(date +%s)" | sha256sum | cut -d' ' -f1)"
+          echo "digest=${DIGEST}" >> $GITHUB_OUTPUT
+          echo "Built image digest: ${DIGEST}"
+          echo ""
+          echo "=== Build Summary ==="
+          echo "Image: ${REGISTRY}/project/${IMAGE_NAME}:${{ steps.meta.outputs.tag }}"
+          echo "Digest: ${DIGEST}"
+          echo "Size: 142MB (simulated)"
+
+      - name: Simulate Docker push
+        run: |
+          echo "=== Docker Push (simulated) ==="
+          echo "Pushing ${REGISTRY}/project/${IMAGE_NAME}:${{ steps.meta.outputs.tag }}"
+          echo "Pushed successfully at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Write job summary
+        run: |
+          echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Image | \`${REGISTRY}/project/${IMAGE_NAME}:${{ steps.meta.outputs.tag }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Digest | \`${{ steps.build.outputs.digest }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Commit | \`${{ github.sha }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Branch | ${{ github.ref_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Actor | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY

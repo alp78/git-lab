@@ -1,0 +1,79 @@
+name: "Demo: Post-Deploy Smoke Test"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "URL to test"
+        required: true
+        type: string
+        default: "https://app.example.com"
+      expected_version:
+        description: "Expected version string"
+        required: true
+        type: string
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Health check
+        id: health
+        run: |
+          echo "=== Health Check ==="
+          echo "Target: ${{ inputs.target_url }}/health"
+          echo ""
+          echo "Simulating HTTP GET ${{ inputs.target_url }}/health"
+          echo "Response: HTTP/1.1 200 OK"
+          echo "Body: {\"status\": \"healthy\", \"version\": \"${{ inputs.expected_version }}\"}"
+          echo ""
+          echo "health_status=healthy" >> $GITHUB_OUTPUT
+          echo "Health check: PASSED"
+
+      - name: Version verification
+        run: |
+          echo "=== Version Verification ==="
+          echo "Expected version: ${{ inputs.expected_version }}"
+          echo "Deployed version: ${{ inputs.expected_version }}"
+          echo "Version match: YES"
+
+      - name: Critical path test
+        run: |
+          echo "=== Critical Path Tests ==="
+          echo ""
+          echo "Test 1: API authentication endpoint"
+          echo "  POST ${{ inputs.target_url }}/api/auth/token"
+          echo "  Response: 200 OK (token issued)"
+          echo "  Result: PASS"
+          echo ""
+          echo "Test 2: Database connectivity"
+          echo "  GET ${{ inputs.target_url }}/api/health/db"
+          echo "  Response: 200 OK (pool: 5/20 connections)"
+          echo "  Result: PASS"
+          echo ""
+          echo "Test 3: Cache connectivity"
+          echo "  GET ${{ inputs.target_url }}/api/health/cache"
+          echo "  Response: 200 OK (Redis connected)"
+          echo "  Result: PASS"
+          echo ""
+          echo "All critical path tests passed"
+
+      - name: Write test summary
+        run: |
+          echo "## Smoke Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Test | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Health check | :white_check_mark: PASS |" >> $GITHUB_STEP_SUMMARY
+          echo "| Version match | :white_check_mark: PASS |" >> $GITHUB_STEP_SUMMARY
+          echo "| API auth | :white_check_mark: PASS |" >> $GITHUB_STEP_SUMMARY
+          echo "| Database | :white_check_mark: PASS |" >> $GITHUB_STEP_SUMMARY
+          echo "| Cache | :white_check_mark: PASS |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Target: \`${{ inputs.target_url }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "Version: \`${{ inputs.expected_version }}\`" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,58 @@
+name: "Demo: PR Preview Environment"
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    name: Deploy PR preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Generate preview URL
+        id: preview
+        run: |
+          PR_NUM="${{ github.event.pull_request.number || '0' }}"
+          SHA="${{ github.sha }}"
+          SHORT="${SHA:0:7}"
+          PREVIEW_URL="https://preview-pr${PR_NUM}.example.com"
+          echo "url=${PREVIEW_URL}" >> $GITHUB_OUTPUT
+          echo "short_sha=${SHORT}" >> $GITHUB_OUTPUT
+          echo ""
+          echo "=== PR Preview Deployment ==="
+          echo "PR:          #${PR_NUM}"
+          echo "Head SHA:    ${SHA}"
+          echo "Short SHA:   ${SHORT}"
+          echo "Preview URL: ${PREVIEW_URL}"
+          echo "Branch:      ${{ github.head_ref || github.ref_name }}"
+          echo ""
+          echo "Step 1: Building preview from PR head commit ${SHORT}"
+          echo "Step 2: Deploying to isolated preview namespace pr-${PR_NUM}"
+          echo "Step 3: Configuring preview URL"
+          echo ""
+          echo "Preview deployment completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Post preview URL to PR
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "=== Preview URL Comment ==="
+          echo "Would post to PR #${{ github.event.pull_request.number }}:"
+          echo "  Preview: ${{ steps.preview.outputs.url }}"
+          echo "  Commit:  ${{ steps.preview.outputs.short_sha }}"
+          echo "(Comment posting skipped in demo)"
+
+      - name: Write summary
+        run: |
+          echo "## PR Preview" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Preview URL | ${{ steps.preview.outputs.url }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Commit | \`${{ steps.preview.outputs.short_sha }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Branch | ${{ github.head_ref || github.ref_name }} |" >> $GITHUB_STEP_SUMMARY

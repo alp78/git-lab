@@ -1,0 +1,127 @@
+name: "Demo: Multi-Stage Promotion"
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "Dockerfile"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: promotion-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build artifact
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_tag: ${{ steps.meta.outputs.tag }}
+      build_id: ${{ steps.meta.outputs.build_id }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Generate build metadata
+        id: meta
+        run: |
+          TAG="${{ github.sha }}"
+          BUILD_ID="build-${TAG:0:7}-$(date -u +%Y%m%d%H%M%S)"
+          echo "tag=${TAG:0:7}" >> $GITHUB_OUTPUT
+          echo "build_id=${BUILD_ID}" >> $GITHUB_OUTPUT
+          echo ""
+          echo "=== Build Phase ==="
+          echo "Commit:   ${{ github.sha }}"
+          echo "Tag:      ${TAG:0:7}"
+          echo "Build ID: ${BUILD_ID}"
+
+      - name: Build artifact
+        run: |
+          echo "=== Building artifact ==="
+          mkdir -p dist
+          echo "version=${{ steps.meta.outputs.tag }}" > dist/manifest.json
+          echo "commit=${{ github.sha }}" >> dist/manifest.json
+          echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> dist/manifest.json
+          echo "Build completed successfully"
+          cat dist/manifest.json
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-${{ steps.meta.outputs.tag }}
+          path: dist/
+          retention-days: 5
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: "https://staging.example.com"
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-${{ needs.build.outputs.artifact_tag }}
+          path: dist/
+
+      - name: Deploy to staging
+        run: |
+          echo "=== Deploying to STAGING ==="
+          echo "Artifact tag: ${{ needs.build.outputs.artifact_tag }}"
+          echo "Build ID:     ${{ needs.build.outputs.build_id }}"
+          echo ""
+          echo "Manifest:"
+          cat dist/manifest.json
+          echo ""
+          echo "Deploying the SAME artifact that was built in the build job"
+          echo "No rebuild — promoting the exact binary"
+          echo ""
+          echo "Staging deployment completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Run staging smoke test
+        run: |
+          echo "=== Staging Smoke Test ==="
+          echo "Testing https://staging.example.com/health"
+          echo "Response: HTTP/1.1 200 OK"
+          echo "Body: {\"status\": \"healthy\", \"version\": \"${{ needs.build.outputs.artifact_tag }}\"}"
+          echo "Smoke test passed"
+
+  deploy-production:
+    name: Deploy to production
+    needs: [build, deploy-staging]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: "https://app.example.com"
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-${{ needs.build.outputs.artifact_tag }}
+          path: dist/
+
+      - name: Deploy to production
+        run: |
+          echo "=== Deploying to PRODUCTION ==="
+          echo "Artifact tag: ${{ needs.build.outputs.artifact_tag }}"
+          echo "Build ID:     ${{ needs.build.outputs.build_id }}"
+          echo ""
+          echo "Manifest:"
+          cat dist/manifest.json
+          echo ""
+          echo "SAME artifact as staging — no rebuild"
+          echo "Environment: production (approval required)"
+          echo ""
+          echo "Production deployment completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Production health check
+        run: |
+          echo "=== Production Health Check ==="
+          echo "Testing https://app.example.com/health"
+          echo "Response: HTTP/1.1 200 OK"
+          echo "Body: {\"status\": \"healthy\", \"version\": \"${{ needs.build.outputs.artifact_tag }}\"}"
+          echo "Health check passed — production is live"
