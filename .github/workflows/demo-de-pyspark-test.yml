@@ -1,0 +1,94 @@
+name: "Demo: DE PySpark Tests"
+
+on:
+  push:
+    paths:
+      - "analytics/**"
+      - ".github/workflows/demo-de-pyspark-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pyspark-test:
+    name: PySpark Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install PySpark and test dependencies
+        run: pip install pyspark==3.5.4 pytest pandas
+
+      - name: Run PySpark tests
+        run: |
+          echo "## PySpark Test Results — Python ${{ matrix.python-version }}" >> $GITHUB_STEP_SUMMARY
+
+          # Create a minimal test inline
+          cat > /tmp/test_spark.py << 'PYTEST_EOF'
+          import pytest
+          from pyspark.sql import SparkSession
+          from pyspark.sql import functions as F
+
+          @pytest.fixture(scope="session")
+          def spark():
+              return (SparkSession.builder
+                  .master("local[2]")
+                  .appName("test")
+                  .config("spark.sql.shuffle.partitions", "2")
+                  .config("spark.ui.enabled", "false")
+                  .getOrCreate())
+
+          def test_ohlcv_schema(spark):
+              """Verify OHLCV DataFrame has required columns."""
+              data = [("ASML", "2026-04-12", 890.0, 895.0, 885.0, 892.5, 12500)]
+              df = spark.createDataFrame(data,
+                  ["ticker", "date", "open", "high", "low", "close", "volume"])
+              assert set(df.columns) == {"ticker", "date", "open", "high", "low", "close", "volume"}
+              assert df.count() == 1
+
+          def test_volume_filter(spark):
+              """Verify volume filter removes zero-volume records."""
+              data = [
+                  ("ASML", 12500),
+                  ("SAP", 0),
+                  ("LVMH", 8700),
+              ]
+              df = spark.createDataFrame(data, ["ticker", "volume"])
+              filtered = df.filter(F.col("volume") > 0)
+              assert filtered.count() == 2
+
+          def test_daily_return_calculation(spark):
+              """Verify daily return calculation."""
+              data = [
+                  ("ASML", "2026-04-11", 890.0),
+                  ("ASML", "2026-04-12", 892.5),
+              ]
+              df = spark.createDataFrame(data, ["ticker", "date", "close"])
+              from pyspark.sql.window import Window
+              w = Window.partitionBy("ticker").orderBy("date")
+              result = df.withColumn("prev_close", F.lag("close").over(w))
+              result = result.withColumn("daily_return",
+                  (F.col("close") - F.col("prev_close")) / F.col("prev_close"))
+              row = result.filter(F.col("date") == "2026-04-12").first()
+              assert abs(row["daily_return"] - 0.002809) < 0.001
+          PYTEST_EOF
+
+          python -m pytest /tmp/test_spark.py -v --tb=short 2>&1 | tee /tmp/spark_results.txt
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat /tmp/spark_results.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY

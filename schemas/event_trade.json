@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TradeEvent",
+  "description": "Schema for trade event messages on the ingest topic",
+  "type": "object",
+  "required": ["event_id", "ticker", "exchange", "price", "volume", "timestamp"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "ticker": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 12
+    },
+    "exchange": {
+      "type": "string",
+      "enum": ["NYSE", "LSE", "TSE", "XETRA", "EURONEXT"]
+    },
+    "price": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "volume": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "default": "USD"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,167 @@
+name: "Demo: DE Data Quality Check"
+
+on:
+  push:
+    paths:
+      - "config/**"
+      - ".github/workflows/demo-de-data-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  data-quality:
+    name: Data Quality Assertions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
+
+      - id: auth
+        uses: google-github-actions/auth@ba79af03959ebeac9769e648f473a284504d9193 # v2.1.10
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@77e7a554d41e2ee56fc945c52dfd3f33d12def9a # v2.1.4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Run data quality checks
+        run: |
+          pip install google-cloud-bigquery tabulate
+
+          cat > /tmp/dq_check.py << 'DQ_EOF'
+          import json, sys
+          from datetime import datetime
+          from google.cloud import bigquery
+
+          client = bigquery.Client(project="bq-wh-nb")
+          results = []
+
+          checks = [
+              {
+                  "name": "row_count_eurostoxx50",
+                  "description": "EUROSTOXX50 OHLCV has at least 10 rows",
+                  "query": "SELECT COUNT(*) AS cnt FROM `bq-wh-nb.stoxx_bronze.eurostoxx50_ohlcv`",
+                  "assertion": lambda row: row["cnt"] >= 10,
+              },
+              {
+                  "name": "no_null_dates",
+                  "description": "No NULL dates in trading_calendar",
+                  "query": "SELECT COUNT(*) AS nulls FROM `bq-wh-nb.stoxx_bronze.trading_calendar` WHERE trade_date IS NULL",
+                  "assertion": lambda row: row["nulls"] == 0,
+              },
+              {
+                  "name": "positive_volumes",
+                  "description": "All volumes are non-negative in OHLCV tables",
+                  "query": """
+                      SELECT COUNT(*) AS neg
+                      FROM `bq-wh-nb.stoxx_bronze.eurostoxx50_ohlcv`
+                      WHERE volume < 0
+                  """,
+                  "assertion": lambda row: row["neg"] == 0,
+              },
+              {
+                  "name": "unique_exchange_dates",
+                  "description": "No duplicate exchange-date pairs in trading_calendar",
+                  "query": """
+                      SELECT COUNT(*) AS dupes FROM (
+                          SELECT exchange_code, trade_date, COUNT(*) AS c
+                          FROM `bq-wh-nb.stoxx_bronze.trading_calendar`
+                          GROUP BY 1, 2
+                          HAVING c > 1
+                      )
+                  """,
+                  "assertion": lambda row: row["dupes"] == 0,
+              },
+          ]
+
+          print("Running data quality checks against bq-wh-nb.stoxx_bronze...\n")
+          passed = 0
+          failed = 0
+
+          for check in checks:
+              try:
+                  rows = list(client.query(check["query"]).result())
+                  row = dict(rows[0]) if rows else {}
+                  ok = check["assertion"](row)
+                  status = "PASS" if ok else "FAIL"
+                  if ok:
+                      passed += 1
+                  else:
+                      failed += 1
+                  results.append({
+                      "name": check["name"],
+                      "description": check["description"],
+                      "status": status,
+                      "value": str(row),
+                  })
+                  symbol = "✓" if ok else "✗"
+                  print(f"  {symbol} {check['name']}: {status} (value={row})")
+              except Exception as e:
+                  failed += 1
+                  results.append({
+                      "name": check["name"],
+                      "description": check["description"],
+                      "status": "ERROR",
+                      "value": str(e)[:200],
+                  })
+                  print(f"  ✗ {check['name']}: ERROR ({e})")
+
+          # Write report artifact
+          report = {
+              "timestamp": datetime.utcnow().isoformat(),
+              "project": "bq-wh-nb",
+              "dataset": "stoxx_bronze",
+              "total_checks": len(checks),
+              "passed": passed,
+              "failed": failed,
+              "results": results,
+          }
+          with open("dq-report.json", "w") as f:
+              json.dump(report, f, indent=2)
+
+          print(f"\n{'='*40}")
+          print(f"Total: {len(checks)} | Passed: {passed} | Failed: {failed}")
+
+          if failed > 0:
+              sys.exit(1)
+          DQ_EOF
+
+          python /tmp/dq_check.py
+
+      - name: Generate summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f dq-report.json ]; then
+            cat > /tmp/gen_summary.py << 'PYEOF'
+          import json
+          with open("dq-report.json") as f:
+              r = json.load(f)
+          lines = ["## Data Quality Report", "",
+                   f"**Dataset:** {r['dataset']} | **Timestamp:** {r['timestamp']}", "",
+                   "| Check | Description | Status | Value |",
+                   "|-------|-------------|--------|-------|"]
+          for c in r["results"]:
+              icon = "✅" if c["status"] == "PASS" else "❌"
+              lines.append(f"| {c['name']} | {c['description']} | {icon} {c['status']} | `{c['value']}` |")
+          lines.append("")
+          lines.append(f"**Total:** {r['total_checks']} | **Passed:** {r['passed']} | **Failed:** {r['failed']}")
+          print("\n".join(lines))
+          PYEOF
+            python3 /tmp/gen_summary.py >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload DQ report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dq-report-${{ github.sha }}
+          path: dq-report.json
+          retention-days: 30

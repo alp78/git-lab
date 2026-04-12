@@ -1,0 +1,79 @@
+name: "Demo: DE Cost Monitor"
+
+on:
+  schedule:
+    - cron: "37 8 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  cost-check:
+    name: BigQuery Cost Report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
+
+      - id: auth
+        uses: google-github-actions/auth@ba79af03959ebeac9769e648f473a284504d9193 # v2.1.10
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@77e7a554d41e2ee56fc945c52dfd3f33d12def9a # v2.1.4
+
+      - name: Query dataset sizes
+        run: |
+          echo "## BigQuery Cost Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Project:** bq-wh-nb | **Date:** $(date -u +%Y-%m-%d)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          echo "### Dataset Storage"
+          bq ls --format=json bq-wh-nb:stoxx_bronze | python3 -c "
+          import json, sys
+          tables = json.load(sys.stdin)
+          print('| Table | Rows | Size (bytes) | Type |')
+          print('|-------|------|-------------|------|')
+          total_bytes = 0
+          for t in sorted(tables, key=lambda x: x['id']):
+              name = t['id'].split('.')[-1]
+              rows = t.get('numRows', '—')
+              size = int(t.get('numBytes', 0))
+              total_bytes += size
+              ttype = t.get('type', 'TABLE')
+              print(f'| {name} | {rows} | {size:,} | {ttype} |')
+          print(f'')
+          print(f'**Total storage:** {total_bytes:,} bytes ({total_bytes/1024/1024:.2f} MB)')
+          " | tee -a $GITHUB_STEP_SUMMARY
+
+      - name: Check recent query costs
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Recent Query Volume (Last 7 Days)" >> $GITHUB_STEP_SUMMARY
+          bq query --use_legacy_sql=false --format=json "
+            SELECT
+              user_email,
+              COUNT(*) AS query_count,
+              SUM(total_bytes_processed) AS total_bytes,
+              ROUND(SUM(total_bytes_processed) / POW(1024, 4) * 6.25, 4) AS estimated_cost_usd
+            FROM \`region-europe-west1\`.INFORMATION_SCHEMA.JOBS_BY_PROJECT
+            WHERE creation_time > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)
+              AND job_type = 'QUERY'
+              AND state = 'DONE'
+            GROUP BY user_email
+            ORDER BY total_bytes DESC
+          " 2>/dev/null | python3 -c "
+          import json, sys
+          try:
+              rows = json.load(sys.stdin)
+              print('| User | Queries | Bytes Processed | Est. Cost (USD) |')
+              print('|------|---------|-----------------|-----------------|')
+              for r in rows:
+                  print(f'| {r[\"user_email\"]} | {r[\"query_count\"]} | {int(r[\"total_bytes\"]):,} | \${r[\"estimated_cost_usd\"]} |')
+          except:
+              print('No query cost data available (INFORMATION_SCHEMA may require additional permissions)')
+          " | tee -a $GITHUB_STEP_SUMMARY

@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: stoxx_bronze
+    database: bq-wh-nb
+    schema: stoxx_bronze
+    tables:
+      - name: trading_calendar
+      - name: eurostoxx50_ohlcv
+      - name: stoxxasia50_ohlcv
+      - name: stoxxusa50_ohlcv
+
+models:
+  - name: stg_trading_calendar
+    description: "Deduplicated trading calendar with one row per exchange-date pair"
+    columns:
+      - name: exchange_code
+        tests:
+          - not_null
+      - name: trade_date
+        tests:
+          - not_null

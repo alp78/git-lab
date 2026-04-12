@@ -1,0 +1,99 @@
+name: "Demo: DE SQL Validation"
+
+on:
+  push:
+    paths:
+      - "sql/**"
+      - ".github/workflows/demo-de-sql-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  bigquery-dry-run:
+    name: BigQuery Dry-Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
+
+      - id: auth
+        uses: google-github-actions/auth@ba79af03959ebeac9769e648f473a284504d9193 # v2.1.10
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@77e7a554d41e2ee56fc945c52dfd3f33d12def9a # v2.1.4
+
+      - name: Dry-run all SQL files
+        run: |
+          echo "## BigQuery Dry-Run Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| File | Status | Bytes Processed |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|-----------------|" >> $GITHUB_STEP_SUMMARY
+
+          exit_code=0
+          for sql_file in sql/*.sql; do
+            filename=$(basename "$sql_file")
+            echo "::group::Validating $filename"
+            if output=$(bq query --use_legacy_sql=false --dry_run < "$sql_file" 2>&1); then
+              bytes=$(echo "$output" | grep -oP 'process \K[0-9]+' || echo "0")
+              echo "✓ $filename: $output"
+              echo "| $filename | ✅ Valid | $bytes bytes |" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "✗ $filename: $output"
+              echo "| $filename | ❌ Error | — |" >> $GITHUB_STEP_SUMMARY
+              echo "::error file=$sql_file::SQL validation failed: $output"
+              exit_code=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $exit_code
+
+  sqlserver-parseonly:
+    name: SQL Server PARSEONLY
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          SA_PASSWORD: "StrongPass#2026"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'StrongPass#2026' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332 # v4.2.2
+
+      - name: Validate migrations with PARSEONLY
+        run: |
+          echo "## SQL Server PARSEONLY Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| File | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|" >> $GITHUB_STEP_SUMMARY
+
+          exit_code=0
+          for sql_file in migrations/*.sql; do
+            filename=$(basename "$sql_file")
+            echo "::group::Parsing $filename"
+            if /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -P 'StrongPass#2026' -C \
+              -Q "SET PARSEONLY ON; $(cat "$sql_file")" 2>&1; then
+              echo "✓ $filename: syntax valid"
+              echo "| $filename | ✅ Valid |" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "✗ $filename: syntax error"
+              echo "| $filename | ❌ Error |" >> $GITHUB_STEP_SUMMARY
+              echo "::error file=$sql_file::SQL parse failed"
+              exit_code=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $exit_code
