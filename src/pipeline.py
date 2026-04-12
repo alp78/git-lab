@@ -18,3 +18,9 @@ def transform(raw: dict) -> dict:
         "close_price": float(raw["close"]),
         "volume": int(raw["volume"]),
     }
+
+
+def validate(record: dict) -> bool:
+    """Validate a transformed record before loading."""
+    required = {"ticker", "close_price", "volume"}
+    return required.issubset(record.keys()) and record["close_price"] > 0
