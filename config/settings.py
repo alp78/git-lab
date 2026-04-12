@@ -1,6 +1,7 @@
-"""Application settings."""
+"""Application settings for data pipeline."""
 
-DATABASE_URL = "postgresql://localhost:5432/market_data"
-CACHE_TTL = 300
-MAX_RETRIES = 3
-LOG_LEVEL = "INFO"
+DATABASE_URL = "postgresql://prod-db:5432/market_data"
+CACHE_TTL = 600
+MAX_RETRIES = 5
+LOG_LEVEL = "WARNING"
+BATCH_SIZE = 1000
