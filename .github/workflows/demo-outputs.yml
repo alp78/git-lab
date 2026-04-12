@@ -1,0 +1,55 @@
+name: "Demo: Outputs and Data Flow"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-outputs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  producer:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.set_version.outputs.version }}
+      timestamp: ${{ steps.set_timestamp.outputs.ts }}
+    steps:
+      - name: Set version via GITHUB_OUTPUT
+        id: set_version
+        run: |
+          echo "version=1.2.3" >> "$GITHUB_OUTPUT"
+          echo "Wrote version=1.2.3 to GITHUB_OUTPUT"
+
+      - name: Set timestamp via GITHUB_OUTPUT
+        id: set_timestamp
+        run: |
+          TS=$(date -u '+%Y%m%d-%H%M%S')
+          echo "ts=$TS" >> "$GITHUB_OUTPUT"
+          echo "Wrote ts=$TS to GITHUB_OUTPUT"
+
+      - name: Set dynamic env via GITHUB_ENV
+        run: |
+          echo "BUILD_TAG=build-$(date -u '+%Y%m%d')" >> "$GITHUB_ENV"
+          echo "Wrote BUILD_TAG to GITHUB_ENV"
+
+      - name: Use dynamic env
+        run: |
+          echo "BUILD_TAG from GITHUB_ENV: $BUILD_TAG"
+          echo "(This variable was set dynamically in the previous step)"
+
+  consumer:
+    needs: producer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read job outputs via needs context
+        run: |
+          echo "=== Data received from producer job ==="
+          echo "Version: ${{ needs.producer.outputs.version }}"
+          echo "Timestamp: ${{ needs.producer.outputs.timestamp }}"
+          echo "Producer result: ${{ needs.producer.result }}"
+          echo ""
+          echo "Key point: GITHUB_ENV does NOT cross job boundaries."
+          echo "Only values declared in jobs.<id>.outputs and written"
+          echo "to GITHUB_OUTPUT are available via needs.<id>.outputs."

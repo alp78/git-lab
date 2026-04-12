@@ -1,0 +1,67 @@
+name: "Demo: Expressions"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-expressions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expression-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: String functions
+        run: |
+          echo "=== String functions ==="
+          echo "contains('Hello World', 'World'): ${{ contains('Hello World', 'World') }}"
+          echo "startsWith('main', 'mai'): ${{ startsWith('main', 'mai') }}"
+          echo "endsWith('feature/abc', 'abc'): ${{ endsWith('feature/abc', 'abc') }}"
+          echo "format('{0}-{1}', 'hello', 'world'): ${{ format('{0}-{1}', 'hello', 'world') }}"
+
+      - name: Type coercion demo
+        run: |
+          echo "=== Type coercion ==="
+          echo "Null to string: '${{ null }}' (empty string)"
+          echo "Boolean to string: '${{ true }}' (literal 'true')"
+          echo "Number 0 to bool: ${{ 0 == false }}"
+          echo "Empty string to bool: ${{ '' == false }}"
+          echo ""
+          echo "GOTCHA: In expressions, 0 and '' are falsy."
+          echo "But in shell: [ -z '' ] is true, [ 0 ] is also truthy."
+          echo "Expression evaluation happens BEFORE shell execution."
+
+      - name: JSON functions
+        run: |
+          echo "=== JSON functions ==="
+          echo 'fromJSON test: ${{ fromJSON(''{"key":"value"}'').key }}'
+          echo "toJSON test (github.event_name):"
+          echo '${{ toJSON(github.event_name) }}'
+
+      - name: Conditional with status
+        if: ${{ success() }}
+        run: |
+          echo "=== Status functions ==="
+          echo "This step runs because all previous steps succeeded."
+          echo "Available status functions:"
+          echo "  success() — true if no previous step failed or was cancelled"
+          echo "  failure() — true if any previous step failed"
+          echo "  cancelled() — true if the workflow was cancelled"
+          echo "  always() — always true; step runs even after failure/cancellation"
+
+      - name: Deliberate failure
+        id: fail_step
+        continue-on-error: true
+        run: exit 1
+
+      - name: Runs after failure
+        if: ${{ failure() || steps.fail_step.outcome == 'failure' }}
+        run: |
+          echo "Previous step outcome: ${{ steps.fail_step.outcome }}"
+          echo "Previous step conclusion: ${{ steps.fail_step.conclusion }}"
+          echo ""
+          echo "outcome = the raw result (success/failure/cancelled/skipped)"
+          echo "conclusion = final result after continue-on-error is applied"
+          echo "With continue-on-error: outcome=failure, conclusion=success"

@@ -1,0 +1,46 @@
+name: "Demo: Reusable Workflow (Called)"
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Target environment name"
+        required: true
+        type: string
+      python-version:
+        description: "Python version to use"
+        required: false
+        type: string
+        default: "3.12"
+    outputs:
+      deploy-url:
+        description: "The deployment URL"
+        value: ${{ jobs.deploy.outputs.url }}
+    secrets:
+      deploy-token:
+        description: "Deployment authentication token"
+        required: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show reusable workflow inputs
+        run: |
+          echo "=== Reusable workflow (called) ==="
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Python version: ${{ inputs.python-version }}"
+          echo "Deploy token provided: ${{ secrets.deploy-token != '' }}"
+          echo ""
+          echo "This workflow was invoked by a caller workflow."
+          echo "It receives inputs, secrets, and can return outputs."
+
+      - name: Simulate deployment
+        id: deploy
+        run: |
+          URL="https://${{ inputs.environment }}.example.com"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $URL"

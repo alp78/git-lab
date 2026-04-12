@@ -1,0 +1,35 @@
+name: "Demo: Timeout"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-timeout.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  timeout-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Show timeout config
+        run: |
+          echo "=== Timeout demo ==="
+          echo "Job timeout: 5 minutes (set via timeout-minutes at job level)"
+          echo ""
+          echo "Default timeout: 360 minutes (6 hours) if not specified."
+          echo "Maximum: 360 minutes for GitHub-hosted runners."
+          echo ""
+          echo "Best practice: always set an explicit timeout."
+          echo "A stuck job at default timeout burns 6 hours of runner time."
+
+      - name: Step with timeout
+        timeout-minutes: 1
+        run: |
+          echo "This step has a 1-minute timeout."
+          echo "Step-level timeout overrides job-level for this step."
+          echo "Simulating a quick task..."
+          sleep 2
+          echo "Task completed within timeout."

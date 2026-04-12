@@ -1,0 +1,52 @@
+name: "Demo: Defaults and Shell"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-defaults-shell.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ./src
+
+jobs:
+  shell-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Default shell and working dir
+        run: |
+          echo "=== defaults.run demo ==="
+          echo "Shell: bash (set via defaults.run.shell)"
+          echo "Working directory: $(pwd)"
+          echo "The defaults.run block sets shell and working-directory"
+          echo "for all 'run' steps in the workflow."
+
+      - name: Override shell for one step
+        shell: python3 {0}
+        working-directory: .
+        run: |
+          import sys
+          print(f"=== Shell override ===")
+          print(f"Python version: {sys.version}")
+          print(f"Individual steps can override defaults.run")
+          print(f"shell: python3 runs this step as a Python script")
+
+      - name: Bash strict mode
+        shell: bash
+        run: |
+          echo "=== Shell options ==="
+          echo "bash default invocation: bash --noprofile --norc -eo pipefail {0}"
+          echo "This means:"
+          echo "  -e : exit on first error"
+          echo "  -o pipefail : pipe fails if any command fails"
+          echo ""
+          echo "Available shells on ubuntu-latest:"
+          echo "  bash, sh, python, pwsh (PowerShell Core)"
+          echo "On windows-latest, also: cmd, powershell (Windows PowerShell)"

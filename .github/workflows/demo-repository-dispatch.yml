@@ -1,0 +1,30 @@
+name: "Demo: Repository Dispatch"
+on:
+  repository_dispatch:
+    types: [run-pipeline, deploy]
+
+permissions:
+  contents: read
+
+jobs:
+  handle-dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show dispatch payload
+        run: |
+          echo "=== repository_dispatch trigger ==="
+          echo "Event type: ${{ github.event.action }}"
+          echo "Actor: ${{ github.event.sender.login }}"
+          echo ""
+          echo "Client payload:"
+          echo '${{ toJSON(github.event.client_payload) }}'
+          echo ""
+          echo "repository_dispatch is triggered via the GitHub API:"
+          echo "  gh api repos/OWNER/REPO/dispatches \\"
+          echo "    -f event_type=run-pipeline \\"
+          echo '    -f client_payload={"env":"staging","ref":"main"}'
+          echo ""
+          echo "Use cases:"
+          echo "  - External systems triggering GitHub workflows"
+          echo "  - Cross-repo orchestration"
+          echo "  - Webhook-driven pipelines"

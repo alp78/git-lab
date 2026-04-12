@@ -1,0 +1,50 @@
+name: "Demo: Environments"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-environment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.example.com
+    steps:
+      - name: Deploy to staging
+        run: |
+          echo "=== Deploying to staging ==="
+          echo "Environment: staging"
+          echo "No protection rules — deploys immediately."
+          echo ""
+          echo "Environment-specific secrets and variables are available here."
+          echo "DEMO_REGION: ${{ vars.DEMO_REGION }}"
+          echo "Deployment URL will appear on the workflow run page."
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://production.example.com
+    steps:
+      - name: Deploy to production
+        run: |
+          echo "=== Deploying to production ==="
+          echo "Environment: production"
+          echo "This environment has required reviewers."
+          echo "The workflow paused until an authorized reviewer approved."
+          echo ""
+          echo "Protection rules available:"
+          echo "  - Required reviewers (up to 6)"
+          echo "  - Wait timer (delay in minutes)"
+          echo "  - Deployment branches (restrict which branches can deploy)"
+          echo "  - Custom deployment protection rules (GitHub Apps)"
+          echo ""
+          echo "Environment-specific secrets override repo-level secrets."
+          echo "This allows different credentials per environment."

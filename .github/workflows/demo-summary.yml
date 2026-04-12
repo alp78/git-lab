@@ -1,0 +1,38 @@
+name: "Demo: Job Summary"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-summary.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write markdown summary
+        run: |
+          echo "## Build Report" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Metric | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|--------|-------|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Run | #${{ github.run_number }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Branch | \`${{ github.ref_name }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Actor | ${{ github.actor }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Status | :white_check_mark: Passed |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "> GITHUB_STEP_SUMMARY accepts full GitHub-flavored markdown." >> "$GITHUB_STEP_SUMMARY"
+          echo "> Multiple steps can append to the same summary." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Summary written to GITHUB_STEP_SUMMARY."
+
+      - name: Append to summary
+        run: |
+          echo "### Additional Notes" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Each step appends to the same file" >> "$GITHUB_STEP_SUMMARY"
+          echo "- The summary renders on the workflow run page in GitHub" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Maximum size: 1 MiB per step, 1 MiB total per job" >> "$GITHUB_STEP_SUMMARY"
+          echo "Appended additional notes to summary."

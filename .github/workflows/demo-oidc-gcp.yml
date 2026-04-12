@@ -1,0 +1,65 @@
+name: "Demo: OIDC GCP Authentication"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-oidc-gcp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  gcp-auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to GCP via OIDC
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Verify authentication
+        run: |
+          echo "=== OIDC Authentication ==="
+          echo "Project: $(gcloud config get-value project)"
+          echo "Account: $(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
+          echo ""
+          echo "OIDC means no long-lived service account keys."
+          echo "GitHub mints a short-lived JWT, GCP exchanges it for a token."
+
+      - name: BigQuery dry-run validation
+        run: |
+          echo "=== BigQuery dry-run ==="
+          echo "Running a dry-run query to validate SQL without cost..."
+          bq query \
+            --use_legacy_sql=false \
+            --dry_run \
+            'SELECT table_id, row_count, size_bytes
+             FROM `bq-wh-nb.stoxx.__TABLES__`
+             LIMIT 10'
+          echo ""
+          echo "Dry-run validates SQL syntax and permissions without scanning data."
+          echo "The response shows estimated bytes processed (cost indicator)."
+
+      - name: BigQuery actual query
+        run: |
+          echo "=== BigQuery live query ==="
+          bq query \
+            --use_legacy_sql=false \
+            --format=prettyjson \
+            --max_rows=5 \
+            'SELECT
+               table_id,
+               row_count,
+               ROUND(size_bytes / 1024 / 1024, 2) AS size_mb
+             FROM `bq-wh-nb.stoxx.__TABLES__`
+             ORDER BY row_count DESC
+             LIMIT 5'

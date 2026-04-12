@@ -1,0 +1,62 @@
+name: "Demo: Service Container"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-service-container.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpass
+          POSTGRES_DB: testdb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          echo "Waiting for PostgreSQL to be ready..."
+          for i in $(seq 1 30); do
+            if pg_isready -h localhost -p 5432 -U testuser 2>/dev/null; then
+              echo "PostgreSQL is ready after $i attempts"
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run integration test
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: testuser
+          PGPASSWORD: testpass
+          PGDATABASE: testdb
+        run: |
+          echo "=== Service container demo ==="
+          echo "Creating test table..."
+          psql -c "CREATE TABLE orders (id SERIAL PRIMARY KEY, amount DECIMAL, created_at TIMESTAMP DEFAULT NOW());"
+          echo ""
+          echo "Inserting test data..."
+          psql -c "INSERT INTO orders (amount) VALUES (99.99), (149.50), (200.00);"
+          echo ""
+          echo "Running validation query..."
+          psql -c "SELECT COUNT(*) AS order_count, SUM(amount) AS total FROM orders;"
+          echo ""
+          echo "Service container provides a real PostgreSQL instance."
+          echo "No mocking needed — this is a true integration test."

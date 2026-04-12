@@ -1,0 +1,25 @@
+name: "Demo: Schedule Trigger"
+on:
+  schedule:
+    - cron: "45 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scheduled-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show schedule info
+        run: |
+          echo "Event: ${{ github.event_name }}"
+          echo "Triggered at: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo ""
+          echo "Schedule notes:"
+          echo "- Cron runs on the default branch only (main)"
+          echo "- GitHub does NOT guarantee exact timing"
+          echo "- Expect up to 15+ minutes of jitter under load"
+          echo "- Scheduled runs may be skipped entirely if the repo is inactive for 60+ days"
+          echo "- The github.event.schedule field shows which cron expression fired"
+          echo "Schedule expression: ${{ github.event.schedule }}"

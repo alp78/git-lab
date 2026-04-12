@@ -1,0 +1,33 @@
+name: "Demo: Reusable Workflow (Caller)"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-reusable-caller.yml"
+      - ".github/workflows/demo-reusable-called.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  call-reusable:
+    uses: ./.github/workflows/demo-reusable-called.yml
+    with:
+      environment: staging
+      python-version: "3.12"
+    secrets:
+      deploy-token: ${{ secrets.DEMO_SECRET }}
+
+  show-result:
+    needs: call-reusable
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show reusable workflow output
+        run: |
+          echo "=== Caller workflow ==="
+          echo "Deploy URL from reusable workflow: ${{ needs.call-reusable.outputs.deploy-url }}"
+          echo ""
+          echo "The caller invokes the reusable workflow with 'uses:'"
+          echo "and passes inputs via 'with:' and secrets via 'secrets:'."
+          echo "Outputs flow back through needs.<job>.outputs.<name>."

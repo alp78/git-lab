@@ -1,0 +1,37 @@
+name: "Demo: Concurrency"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-concurrency.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show concurrency info
+        run: |
+          echo "=== Concurrency demo ==="
+          echo "Concurrency group: demo-${{ github.ref }}"
+          echo "cancel-in-progress: true"
+          echo ""
+          echo "If another push happens to this branch while this run is active,"
+          echo "this run will be cancelled and replaced by the new one."
+          echo ""
+          echo "Simulating a 30-second deployment..."
+
+      - name: Simulate deploy
+        run: |
+          for i in $(seq 1 6); do
+            echo "Deploy step $i/6..."
+            sleep 5
+          done
+          echo "Deployment simulation complete."

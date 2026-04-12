@@ -1,0 +1,70 @@
+name: "Demo: Debug Logging"
+on:
+  workflow_dispatch:
+    inputs:
+      enable_debug:
+        description: "Enable debug logging"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  debug-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Context inspection (safe method)
+        run: |
+          echo "=== Safe context inspection ==="
+          echo "Use toJSON() to dump contexts for debugging."
+          echo "NEVER dump secrets context — values are masked but the keys leak."
+          echo ""
+          echo "github.event_name: ${{ github.event_name }}"
+          echo "github.ref: ${{ github.ref }}"
+          echo ""
+          echo "runner context:"
+          echo '${{ toJSON(runner) }}'
+
+      - name: Debug logging methods
+        run: |
+          echo "=== Debug logging ==="
+          echo ""
+          echo "Method 1: Re-run with debug logging"
+          echo "  In GitHub UI: Re-run jobs → Enable debug logging checkbox"
+          echo "  This sets ACTIONS_RUNNER_DEBUG=true and ACTIONS_STEP_DEBUG=true"
+          echo ""
+          echo "Method 2: Repository secret"
+          echo "  Set secret ACTIONS_RUNNER_DEBUG=true for runner-level debug"
+          echo "  Set secret ACTIONS_STEP_DEBUG=true for step-level debug"
+          echo ""
+          echo "Method 3: Workflow commands for annotations"
+          echo "::notice::This is a notice annotation"
+          echo "::warning::This is a warning annotation"
+          echo "::error::This is an error annotation"
+          echo ""
+          echo "Method 4: Group log lines"
+          echo "::group::Grouped output section"
+          echo "Line 1 inside group"
+          echo "Line 2 inside group"
+          echo "::endgroup::"
+
+      - name: Debug with environment info
+        run: |
+          echo "=== Environment debug info ==="
+          echo "RUNNER_OS: $RUNNER_OS"
+          echo "RUNNER_ARCH: $RUNNER_ARCH"
+          echo "GITHUB_WORKSPACE: $GITHUB_WORKSPACE"
+          echo "GITHUB_ACTION: $GITHUB_ACTION"
+          echo "GITHUB_JOB: $GITHUB_JOB"
+          echo "GITHUB_RUN_ID: $GITHUB_RUN_ID"
+          echo "GITHUB_RUN_NUMBER: $GITHUB_RUN_NUMBER"
+          echo "GITHUB_RUN_ATTEMPT: $GITHUB_RUN_ATTEMPT"
+          echo ""
+          echo "Disk space:"
+          df -h / | tail -1
+          echo ""
+          echo "Memory:"
+          free -h | head -2

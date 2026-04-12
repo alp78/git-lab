@@ -1,0 +1,54 @@
+name: "Demo: Workflow Dispatch"
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      dry_run:
+        description: "Run in dry-run mode (no side effects)"
+        required: false
+        type: boolean
+        default: true
+      log_level:
+        description: "Logging verbosity"
+        required: false
+        type: choice
+        options:
+          - info
+          - debug
+          - warning
+        default: info
+      custom_message:
+        description: "Optional message to include in the run"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show dispatch inputs
+        run: |
+          echo "Event: ${{ github.event_name }}"
+          echo "Actor: ${{ github.actor }}"
+          echo ""
+          echo "=== Inputs ==="
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Dry run: ${{ inputs.dry_run }}"
+          echo "Log level: ${{ inputs.log_level }}"
+          echo "Custom message: ${{ inputs.custom_message }}"
+          echo ""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "DRY RUN MODE — no changes will be made"
+          else
+            echo "LIVE MODE — changes would be applied to ${{ inputs.environment }}"
+          fi

@@ -1,0 +1,73 @@
+name: "Demo: Artifacts"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-artifacts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate build artifacts
+        run: |
+          mkdir -p dist reports
+          echo '{"version": "1.0.0", "build": "${{ github.run_number }}"}' > dist/manifest.json
+          echo "SELECT COUNT(*) FROM orders;" > dist/validation_query.sql
+          echo "Test results: 42 passed, 0 failed" > reports/test-results.txt
+          echo "Coverage: 87.3%" > reports/coverage.txt
+          echo "Generated artifacts in dist/ and reports/"
+          ls -la dist/ reports/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: dist/
+          retention-days: 5
+
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: reports/
+          retention-days: 30
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: ./downloaded-build
+
+      - name: Verify downloaded artifacts
+        run: |
+          echo "=== Downloaded artifacts ==="
+          ls -la downloaded-build/
+          echo ""
+          echo "Manifest contents:"
+          cat downloaded-build/manifest.json
+          echo ""
+          echo "SQL contents:"
+          cat downloaded-build/validation_query.sql
+
+  summary:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ./all-artifacts
+
+      - name: Show all artifacts
+        run: |
+          echo "=== All downloaded artifacts ==="
+          find ./all-artifacts -type f -exec echo {} \; -exec cat {} \; -exec echo "---" \;

@@ -1,0 +1,77 @@
+name: "Demo: Contexts"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-contexts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WORKFLOW_VAR: "workflow-level-value"
+
+jobs:
+  show-contexts:
+    runs-on: ubuntu-latest
+    env:
+      JOB_VAR: "job-level-value"
+    outputs:
+      job_result: ${{ steps.produce.outputs.value }}
+    steps:
+      - name: GitHub context
+        run: |
+          echo "=== github context ==="
+          echo "repository: ${{ github.repository }}"
+          echo "repository_owner: ${{ github.repository_owner }}"
+          echo "event_name: ${{ github.event_name }}"
+          echo "ref: ${{ github.ref }}"
+          echo "ref_name: ${{ github.ref_name }}"
+          echo "sha: ${{ github.sha }}"
+          echo "actor: ${{ github.actor }}"
+          echo "workflow: ${{ github.workflow }}"
+          echo "run_id: ${{ github.run_id }}"
+          echo "run_number: ${{ github.run_number }}"
+          echo "run_attempt: ${{ github.run_attempt }}"
+          echo "server_url: ${{ github.server_url }}"
+          echo "api_url: ${{ github.api_url }}"
+          echo "workspace: ${{ github.workspace }}"
+
+      - name: Runner context
+        run: |
+          echo "=== runner context ==="
+          echo "os: ${{ runner.os }}"
+          echo "arch: ${{ runner.arch }}"
+          echo "name: ${{ runner.name }}"
+          echo "temp: ${{ runner.temp }}"
+          echo "tool_cache: ${{ runner.tool_cache }}"
+
+      - name: Env context
+        env:
+          STEP_VAR: "step-level-value"
+        run: |
+          echo "=== env context ==="
+          echo "WORKFLOW_VAR: ${{ env.WORKFLOW_VAR }}"
+          echo "JOB_VAR: ${{ env.JOB_VAR }}"
+          echo "STEP_VAR: ${{ env.STEP_VAR }}"
+
+      - name: Produce an output
+        id: produce
+        run: |
+          echo "value=hello-from-step" >> "$GITHUB_OUTPUT"
+
+      - name: Steps context
+        run: |
+          echo "=== steps context ==="
+          echo "produce.outputs.value: ${{ steps.produce.outputs.value }}"
+
+  consume-output:
+    needs: show-contexts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Needs context
+        run: |
+          echo "=== needs context ==="
+          echo "show-contexts.outputs.job_result: ${{ needs.show-contexts.outputs.job_result }}"
+          echo "show-contexts.result: ${{ needs.show-contexts.result }}"

@@ -1,0 +1,43 @@
+name: "Demo: Permissions"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-permissions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  least-privilege:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show permissions info
+        run: |
+          echo "=== Permissions demo ==="
+          echo "This job has read-only access to repository contents."
+          echo ""
+          echo "When 'permissions' is set at workflow level:"
+          echo "  - All unspecified scopes default to 'none'"
+          echo "  - This is least-privilege: only grant what you need"
+          echo ""
+          echo "Without a permissions block:"
+          echo "  - GITHUB_TOKEN gets the repo's default permissions"
+          echo "  - For public repos: read for all scopes"
+          echo "  - For private repos: read/write for most scopes"
+          echo ""
+          echo "SECURITY: Always set explicit permissions."
+          echo "Over-broad defaults are a common attack vector."
+
+      - name: Verify read-only access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Attempting to read repo info (should succeed)..."
+          gh api repos/${{ github.repository }} --jq '.full_name' || echo "Read failed"
+          echo ""
+          echo "The GITHUB_TOKEN for this job cannot write to the repo."

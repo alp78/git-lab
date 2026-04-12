@@ -1,0 +1,49 @@
+name: "Demo: Caching"
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/demo-cache.yml"
+      - "requirements.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cache-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pip packages
+        id: pip-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            pip-${{ runner.os }}-
+
+      - name: Show cache result
+        run: |
+          echo "=== Cache result ==="
+          echo "Cache hit: ${{ steps.pip-cache.outputs.cache-hit }}"
+          echo ""
+          if [ "${{ steps.pip-cache.outputs.cache-hit }}" = "true" ]; then
+            echo "Cache was restored from an exact key match."
+          else
+            echo "Cache miss — packages will be downloaded and cached after the job."
+            echo "If a restore-key matched, a partial cache was restored."
+          fi
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          echo ""
+          echo "Installed packages:"
+          pip list --format=columns | head -20

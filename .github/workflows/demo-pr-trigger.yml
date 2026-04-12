@@ -1,0 +1,30 @@
+name: "Demo: Pull Request Trigger"
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-info:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show PR context
+        run: |
+          echo "Event: ${{ github.event_name }}"
+          echo "Action type: ${{ github.event.action }}"
+          echo "PR number: ${{ github.event.pull_request.number }}"
+          echo "PR title: ${{ github.event.pull_request.title }}"
+          echo "Head ref: ${{ github.head_ref }}"
+          echo "Base ref: ${{ github.base_ref }}"
+          echo "Head SHA: ${{ github.event.pull_request.head.sha }}"
+          echo "Is fork: ${{ github.event.pull_request.head.repo.fork }}"
+          echo "Merge commit SHA: ${{ github.sha }}"
+          echo ""
+          echo "IMPORTANT: This workflow runs against the MERGE commit"
+          echo "(a temporary ref that merges head into base)."
+          echo "Secrets are available ONLY for PRs from the same repo, not forks."
